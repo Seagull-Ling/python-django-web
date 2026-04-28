@@ -123,6 +123,9 @@ class SalaryHistory(models.Model):
         verbose_name = '工资历史记录'
         verbose_name_plural = verbose_name
         unique_together = ('people', 'year', 'month')
+        constraints = [
+            models.UniqueConstraint(fields=['people', 'year', 'month'], name='unique_salary_history')
+        ]
 
     def __unicode__(self):
         return '{} {}-{} 工资记录'.format(self.people.name, self.year, self.month)
@@ -163,6 +166,9 @@ class Card(models.Model):
         verbose_name = '打卡记录'
         verbose_name_plural = verbose_name
         unique_together = ('cardid', 'date')
+        constraints = [
+            models.UniqueConstraint(fields=['cardid', 'date'], name='unique_card_date')
+        ]
 
     def __unicode__(self):
         return '{} {} 打卡记录'.format(self.cardid.name, self.date)
