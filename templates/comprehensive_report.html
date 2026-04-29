@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+	<head>
+		<meta charset="UTF-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>综合统计报表</title>
+		<link rel="stylesheet" href="http://static.runoob.com/assets/foundation-icons/foundation-icons.css">
+		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	</head>
+<script type="text/javascript">
+        var phoneWidth =  parseInt(window.screen.width);
+        var phoneScale = phoneWidth/640;
+        var ua = navigator.userAgent;
+        if (/Android (\d+\.\d+)/.test(ua)){
+            var version = parseFloat(RegExp.$1);
+            if(version>2.3){
+                document.write('<meta name="viewport" content="width=640, minimum-scale = '+phoneScale+', maximum-scale = '+phoneScale+', target-densitydpi=device-dpi">');
+            }else{
+                document.write('<meta name="viewport" content="width=640, target-densitydpi=device-dpi">');
+            }
+        } else {
+            document.write('<meta name="viewport" content="width=640, user-scalable=no, target-densitydpi=device-dpi">');
+        }
+</script>
+	<body>
+
+            <p align="center" style="font-family:黑体; font-size:25px; color:hsla(0,0%,0%,1.00)">综合统计报表</p>
+
+    <div style="width: 90%; margin: 0 auto; padding: 20px;">
+        
+        <div style="margin-bottom: 40px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+            <h3 align="center" style="color: #333; margin-bottom: 20px;">人力资源成本与产出概览</h3>
+            <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 20px;">
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; min-width: 200px; text-align: center;">
+                    <div style="font-size: 16px; margin-bottom: 10px;">员工总数</div>
+                    <div style="font-size: 36px; font-weight: bold;">{{ avg_output.total_employees }}</div>
+                    <div style="font-size: 14px; opacity: 0.8;">人</div>
+                </div>
+                <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 20px; border-radius: 10px; min-width: 200px; text-align: center;">
+                    <div style="font-size: 16px; margin-bottom: 10px;">当前工资总额</div>
+                    <div style="font-size: 30px; font-weight: bold;">{{ avg_output.total_salary }}</div>
+                    <div style="font-size: 14px; opacity: 0.8;">元</div>
+                </div>
+                <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 20px; border-radius: 10px; min-width: 200px; text-align: center;">
+                    <div style="font-size: 16px; margin-bottom: 10px;">平均工资</div>
+                    <div style="font-size: 30px; font-weight: bold;">{{ avg_output.avg_salary }}</div>
+                    <div style="font-size: 14px; opacity: 0.8;">元/人</div>
+                </div>
+                <div style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; padding: 20px; border-radius: 10px; min-width: 200px; text-align: center;">
+                    <div style="font-size: 16px; margin-bottom: 10px;">人均业务额</div>
+                    <div style="font-size: 30px; font-weight: bold;">{{ avg_output.avg_business }}</div>
+                    <div style="font-size: 14px; opacity: 0.8;">元/人</div>
+                </div>
+                <div style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; padding: 20px; border-radius: 10px; min-width: 200px; text-align: center;">
+                    <div style="font-size: 16px; margin-bottom: 10px;">累计业务总额</div>
+                    <div style="font-size: 28px; font-weight: bold;">{{ avg_output.total_business }}</div>
+                    <div style="font-size: 14px; opacity: 0.8;">元</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 40px;">
+            <h3 align="center" style="color: #333;">人力资源成本趋势分析</h3>
+            <div style="width: 100%; height: 400px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                <canvas id="costTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 40px;">
+            <h3 align="center" style="color: #333;">各部门人员分布与平均工资</h3>
+            <div style="display: flex; gap: 20px;">
+                <div style="width: 50%; height: 400px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                    <h4 align="center" style="color: #333; margin-bottom: 15px;">部门人员分布</h4>
+                    <canvas id="deptDistributionChart"></canvas>
+                </div>
+                <div style="width: 50%; height: 400px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                    <h4 align="center" style="color: #333; margin-bottom: 15px;">各部门平均工资</h4>
+                    <canvas id="deptAvgSalaryChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 40px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+            <h3 align="center" style="color: #333; margin-bottom: 20px;">人均产出分析指标</h3>
+            <table align="center" border="1" style="font-size: 18px; width: 80%; border-collapse: collapse;">
+                <thead>
+                    <tr align="center" style="background-color: #673AB7; color: white;">
+                        <th style="padding: 12px;">指标名称</th>
+                        <th style="padding: 12px;">数值</th>
+                        <th style="padding: 12px;">说明</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr align="center" style="background-color: #f9f9f9;">
+                        <td style="padding: 10px; font-weight: bold;">员工总数</td>
+                        <td style="padding: 10px; color: #673AB7;">{{ avg_output.total_employees }} 人</td>
+                        <td style="padding: 10px; color: #666;">公司在职员工总数</td>
+                    </tr>
+                    <tr align="center" style="background-color: white;">
+                        <td style="padding: 10px; font-weight: bold;">人均工资</td>
+                        <td style="padding: 10px; color: #E91E63;">{{ avg_output.avg_salary }} 元</td>
+                        <td style="padding: 10px; color: #666;">当前工资总额 / 员工总数</td>
+                    </tr>
+                    <tr align="center" style="background-color: #f9f9f9;">
+                        <td style="padding: 10px; font-weight: bold;">人均业务额</td>
+                        <td style="padding: 10px; color: #009688;">{{ avg_output.avg_business }} 元</td>
+                        <td style="padding: 10px; color: #666;">累计业务总额 / 员工总数</td>
+                    </tr>
+                    <tr align="center" style="background-color: white;">
+                        <td style="padding: 10px; font-weight: bold;">工资业务比</td>
+                        <td style="padding: 10px; color: #FF5722;">
+                            {% if avg_output.total_business > 0 %}
+                                {{ avg_output.total_salary|stringformat:"f"|slice:":6"|default:0 }} / {{ avg_output.total_business|stringformat:"f"|slice:":6"|default:0 }}
+                            {% else %}
+                                无业务数据
+                            {% endif %}
+                        </td>
+                        <td style="padding: 10px; color: #666;">工资总额与业务总额的比例</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<script>
+    var costLabels = {{ cost_labels|safe }};
+    var costValues = {{ cost_values|safe }};
+    var deptLabels = {{ dept_labels|safe }};
+    var deptEmployeeCount = {{ dept_employee_count|safe }};
+    var deptAvgSalary = {{ dept_avg_salary|safe }};
+
+    var pieColors = [
+        '#FF6384',
+        '#36A2EB',
+        '#FFCE56',
+        '#4BC0C0',
+        '#9966FF',
+        '#FF9F40',
+    ];
+
+    var costCtx = document.getElementById('costTrendChart').getContext('2d');
+    new Chart(costCtx, {
+        type: 'line',
+        data: {
+            labels: costLabels,
+            datasets: [{
+                label: '人力成本 (万元)',
+                data: costValues.map(function(x) { return x / 10000; }),
+                borderColor: '#9966FF',
+                backgroundColor: 'rgba(153, 102, 255, 0.2)',
+                fill: true,
+                tension: 0.4,
+                pointRadius: 6,
+                pointHoverRadius: 8,
+                pointBackgroundColor: '#9966FF',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return '人力成本: ' + (context.parsed.y * 10000).toFixed(2) + ' 元';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: '金额 (万元)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: '月份'
+                    }
+                }
+            }
+        }
+    });
+
+    var distCtx = document.getElementById('deptDistributionChart').getContext('2d');
+    new Chart(distCtx, {
+        type: 'doughnut',
+        data: {
+            labels: deptLabels,
+            datasets: [{
+                data: deptEmployeeCount,
+                backgroundColor: pieColors,
+                borderColor: '#fff',
+                borderWidth: 2,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'right',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.label + ': ' + context.parsed + ' 人';
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    var salaryCtx = document.getElementById('deptAvgSalaryChart').getContext('2d');
+    new Chart(salaryCtx, {
+        type: 'bar',
+        data: {
+            labels: deptLabels,
+            datasets: [{
+                label: '平均工资 (元)',
+                data: deptAvgSalary,
+                backgroundColor: pieColors,
+                borderColor: pieColors.map(function(c) { return c.replace('0.8', '1'); }),
+                borderWidth: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return '平均工资: ' + context.parsed.y + ' 元';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: '金额 (元)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: '部门'
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+<div align="center" style="font-size:50px;position: absolute;top:25px;left: 35px "><a href="/main/"><i class="fi-home"></i></a></div>
+	</body>
+<style>
+
+    body{
+        background: #b4bad2;
+        color: #333;
+        font-weight: 400;
+        font-family: 'Raleway', Arial, sans-serif;
+        text-align: center;
+    }
+</style>
+</html>

@@ -10,13 +10,13 @@ Class-based views
     1. Add an import:  from other_app.views import Home
     2. Add a URL to urlpatterns:  url(r'^$', Home.as_view(), name='home')
 Including another URLconf
-    1. Add an import:  from blog import urls as blog_urls
-    2. Add a URL to urlpatterns:  url(r'^blog/', include(blog_urls))
+    1. Add a URL to urlpatterns:  url(r'^blog/', include(blog_urls))
 """
 from django.conf.urls import include, url
 from django.contrib import admin
 from app.views import login,details_yewu,browse_ever_yewu,register, insert_yewu,update_people,update_search,\
-    main,login_error,logout,inset_people,browse_people,browse_salary,daka,qiandao,qiantui,browse_ever_people,browse_ever_salary,search_people,permiss_yewu,pay,print_pay,chang_ps
+    main,login_error,logout,inset_people,browse_people,browse_salary,daka,qiandao,qiantui,browse_ever_people,browse_ever_salary,search_people,permiss_yewu,pay,print_pay,chang_ps,\
+    salary_trend, department_compare, performance_analysis, comprehensive_report
 #from moneyweb import settings
 from django.conf import settings
 from django.conf.urls.static import static
@@ -50,5 +50,10 @@ urlpatterns = [
     url(r'^daka/$', daka),
     url(r'^qiandao/$',qiandao),
     url(r'^qiantui/$',qiantui),
+
+    url(r'^salary_trend/$', salary_trend),
+    url(r'^department_compare/$', department_compare),
+    url(r'^performance_analysis/$', performance_analysis),
+    url(r'^comprehensive_report/$', comprehensive_report),
   #  url(r'^static/(?P<path>.*)$', 'django.view.static.serve', {'docment_root':settings.STATICFILES_DIRS,'show_indexes':True}),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
