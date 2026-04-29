@@ -1,122 +1,212 @@
-﻿<!doctype html>
+﻿<!DOCTYPE html>
 <html>
 <head> 
-			<meta charset="utf-8">
-			<title>编辑人员</title>
-		<link rel="stylesheet" href="http://static.runoob.com/assets/foundation-icons/foundation-icons.css">
-<style>
-
-.gray{
-	background-color:transparent;
-	font-size:20px;
-}
-.mm{
-	
-	background-color:transparent;
-	font-size:20px;
-	height:21px;
-	width:270px;
-}
-.kk{
-	border-left:0px; border-top:0px; border-right:0px;
-	border-bottom:0px;
-	font-size:18px;
-}
-table{
-	width:auto;
-	font-size:18px;
-	empty-cells:show;
-	border-collapse:collapse;
-	width:auto;
-	color:#666;
-}
-th{
-	heigth:30px;
-	overflow:hidden;
-	width:150px;
-}
-td{
-	heigth:30px;
-	overflow:hidden;
-	width:150px;
-	border-bottom:1px ;
-	border-left:1px;
-	border-top:0px; 
-	border-right:0px;
-
-}
-</style>
+    <meta charset="utf-8">
+    <title>编辑人员</title>
+    <link rel="stylesheet" href="http://static.runoob.com/assets/foundation-icons/foundation-icons.css">
+    <style>
+        .gray {
+            background-color: transparent;
+            font-size: 20px;
+        }
+        .mm {
+            background-color: transparent;
+            font-size: 18px;
+            height: 35px;
+            width: 270px;
+            border: 2px solid #bdc3c7;
+            border-radius: 6px;
+            padding: 0 10px;
+        }
+        .mm:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        .kk {
+            border-left: 0px; border-top: 0px; border-right: 0px;
+            border-bottom: 0px;
+            font-size: 18px;
+        }
+        table {
+            width: auto;
+            font-size: 18px;
+            empty-cells: show;
+            border-collapse: collapse;
+            width: auto;
+            color: #34495e;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        th {
+            height: 50px;
+            overflow: hidden;
+            width: 150px;
+            background-color: #3498db;
+            color: white;
+            font-weight: bold;
+            text-align: right;
+            padding-right: 20px;
+        }
+        td {
+            height: 50px;
+            overflow: hidden;
+            width: 300px;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        select.mm {
+            height: 40px;
+            cursor: pointer;
+        }
+        .btn {
+            padding: 12px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+        .btn-secondary {
+            background-color: #95a5a6;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #7f8c8d;
+        }
+        .error-box {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        input[type="radio"] {
+            transform: scale(1.5);
+            margin: 0 10px;
+        }
+    </style>
 </head>
 <script type="text/javascript">
-        var phoneWidth =  parseInt(window.screen.width);
-        var phoneScale = phoneWidth/640;
-        var ua = navigator.userAgent;
-        if (/Android (\d+\.\d+)/.test(ua)){
-            var version = parseFloat(RegExp.$1);
-            if(version>2.3){
-                document.write('<meta name="viewport" content="width=640, minimum-scale = '+phoneScale+', maximum-scale = '+phoneScale+', target-densitydpi=device-dpi">');
-            }else{
-                document.write('<meta name="viewport" content="width=640, target-densitydpi=device-dpi">');
-            }
-        } else {
-            document.write('<meta name="viewport" content="width=640, user-scalable=no, target-densitydpi=device-dpi">');
+    var phoneWidth = parseInt(window.screen.width);
+    var phoneScale = phoneWidth/640;
+    var ua = navigator.userAgent;
+    if (/Android (\d+\.\d+)/.test(ua)){
+        var version = parseFloat(RegExp.$1);
+        if(version>2.3){
+            document.write('<meta name="viewport" content="width=640, minimum-scale = '+phoneScale+', maximum-scale = '+phoneScale+', target-densitydpi=device-dpi">');
+        }else{
+            document.write('<meta name="viewport" content="width=640, target-densitydpi=device-dpi">');
         }
+    } else {
+        document.write('<meta name="viewport" content="width=640, user-scalable=no, target-densitydpi=device-dpi">');
+    }
 </script>
 <body>
-<br></br><br></br>
-<p align="center" style="font-family:黑体; font-size:25px">人员登记</p>
+    <br><br><br>
+    <p align="center" style="font-family:黑体; font-size:32px; color:#2c3e50;">人员登记</p>
 
-<form method="post">
-<table  border=0 align="center" border="1" style="font-family:仿宋; font-size:25px">
-    <br></br>
-    	<tr>
-			<th>工号</th>
-            <td class="gray"><input name="id" type="text" class="mm"></td>
+    {% if error %}
+    <div class="error-box" align="center">
+        <i class="fi-alert"></i> {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="post">
+        <table border=0 align="center">
+            <tr>
+                <th>工号</th>
+                <td class="gray"><input name="id" type="number" class="mm" placeholder="请输入工号" required></td>
             </tr>
-            <th>姓名</th>
-            <td class="gray"><input name="name" type="text" class="mm"></td>
+            <tr>
+                <th>姓名</th>
+                <td class="gray"><input name="name" type="text" class="mm" placeholder="请输入姓名" required></td>
             </tr>
-            <th>性别</th>
-           <td class="gray"><input name="sex" type="radio" value="M"> 男 <input name="sex" type="radio" value="F"> 女 </td>
-        </tr>
-        <tr>
-            <th>出生日期</th>
-            <td class="gray"><input name="birthday" type="text" class="mm"></td>
-              </tr>
-            <th>支付</th>
-           <td class="gray"><input name="nation" type="text" class="mm"></td>
-        </tr>
-        <tr>
-            <th>籍贯</th>
-            <td class="gray"><input name="address" type="text" class="mm"></td>
-          </tr>
-            <th>电话</th>
-            <td class="gray"><input name="phone" type="text" class="mm"></td>
-        </tr>
-			<th>Email</th>
-            <td class="gray"><input name="email" type="text" class="mm"></td>
+            <tr>
+                <th>性别</th>
+                <td class="gray">
+                    <input name="sex" type="radio" value="M" checked> 男
+                    <input name="sex" type="radio" value="F"> 女
+                </td>
+            </tr>
+            <tr>
+                <th>出生日期</th>
+                <td class="gray"><input name="birthday" type="date" class="mm" required></td>
+            </tr>
+            <tr>
+                <th>民族</th>
+                <td class="gray"><input name="nation" type="text" class="mm" placeholder="请输入民族" value="汉族" required></td>
+            </tr>
+            <tr>
+                <th>籍贯/地址</th>
+                <td class="gray"><input name="address" type="text" class="mm" placeholder="请输入地址"></td>
+            </tr>
+            <tr>
+                <th>电话</th>
+                <td class="gray"><input name="phone" type="tel" class="mm" placeholder="请输入电话号码" required></td>
+            </tr>
+            <tr>
+                <th>Email</th>
+                <td class="gray"><input name="email" type="email" class="mm" placeholder="请输入邮箱" required></td>
+            </tr>
+            <tr>
+                <th>所属部门</th>
+                <td class="gray">
+                    <select name="department" class="mm" required>
+                        <option value="">请选择部门</option>
+                        {% for dept in departments %}
+                        <option value="{{ dept.deptid }}">{{ dept.deptname }}</option>
+                        {% endfor %}
+                    </select>
+                </td>
+            </tr>
+            <tr>
+                <th>职位类型</th>
+                <td class="gray">
+                    <select name="post_name" class="mm" required>
+                        <option value="">请选择职位类型</option>
+                        {% for st in salary_types %}
+                        <option value="{{ st.typename }}">{{ st.typename }} (基本工资: ¥{{ st.base_pay }})</option>
+                        {% endfor %}
+                    </select>
+                </td>
+            </tr>
+            <tr>
+                <th>到职日期</th>
+                <td class="gray"><input name="date" type="date" class="mm" required></td>
+            </tr>
+        </table>   
 
-    	 <tr>
-         	<th>职位</th>
-            <td class="gray"><input name="post_name" type="text" class="mm"></td>
-	     </tr>
-		 <tr>
-            <th>到职日期</th>
-            <td class="gray"><input name="date" type="text" class="mm"></td>
-		 </tr>
-</table>	
-   
-         
-
-<p align="center" >
-<td class="gray" ><input type="submit" value="保存" style="font-family:楷体; font-size:25px"> <input type="reset" value="重填" style="font-family:楷体; font-size:25px"></td>
-</p>
-	<div align="center" style="font-size:50px;position: absolute;top:25px;left: 35px "><a href="/main/"><i class="fi-home"></i></a></div>
-</form>
+        <p align="center" style="margin-top:30px;">
+            <button type="submit" class="btn btn-primary">
+                <i class="fi-check"></i> 保存
+            </button>
+            <button type="reset" class="btn btn-secondary">
+                <i class="fi-refresh"></i> 重填
+            </button>
+        </p>
+        <div align="center" style="font-size:50px;position: absolute;top:25px;left: 35px ">
+            <a href="/main/" style="color:#2c3e50;text-decoration:none;">
+                <i class="fi-home"></i>
+            </a>
+        </div>
+    </form>
 </body>
 
 <style>
-
     body{
         background: #b4bad2;
         color: #fffce1;
