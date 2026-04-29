@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+	<head>
+		<meta charset="UTF-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>部门工资对比</title>
+		<link rel="stylesheet" href="http://static.runoob.com/assets/foundation-icons/foundation-icons.css">
+		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	</head>
+<script type="text/javascript">
+        var phoneWidth =  parseInt(window.screen.width);
+        var phoneScale = phoneWidth/640;
+        var ua = navigator.userAgent;
+        if (/Android (\d+\.\d+)/.test(ua)){
+            var version = parseFloat(RegExp.$1);
+            if(version>2.3){
+                document.write('<meta name="viewport" content="width=640, minimum-scale = '+phoneScale+', maximum-scale = '+phoneScale+', target-densitydpi=device-dpi">');
+            }else{
+                document.write('<meta name="viewport" content="width=640, target-densitydpi=device-dpi">');
+            }
+        } else {
+            document.write('<meta name="viewport" content="width=640, user-scalable=no, target-densitydpi=device-dpi">');
+        }
+</script>
+	<body>
+
+            <p align="center" style="font-family:黑体; font-size:25px; color:hsla(0,0%,0%,1.00)">部门工资对比分析</p>
+
+    <div style="width: 90%; margin: 0 auto; padding: 20px;">
+        
+        <div style="margin-bottom: 40px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+            <h3 align="center" style="color: #333; margin-bottom: 20px;">部门工资统计表</h3>
+            <table align="center" border="1" style="font-size: 18px; width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr align="center" style="background-color: #4CAF50; color: white;">
+                        <th style="padding: 12px;">部门名称</th>
+                        <th style="padding: 12px;">员工人数</th>
+                        <th style="padding: 12px;">平均工资</th>
+                        <th style="padding: 12px;">最高工资</th>
+                        <th style="padding: 12px;">最低工资</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dept in dept_stats %}
+                    <tr align="center" style="background-color: {% cycle '#f9f9f9' 'white' %};">
+                        <td style="padding: 10px; font-weight: bold;">{{ dept.dept_name }}</td>
+                        <td style="padding: 10px;">{{ dept.employee_count }}</td>
+                        <td style="padding: 10px; color: #2196F3;">{{ dept.avg_salary }}</td>
+                        <td style="padding: 10px; color: #f44336;">{{ dept.max_salary }}</td>
+                        <td style="padding: 10px; color: #FF9800;">{{ dept.min_salary }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div style="margin-bottom: 40px;">
+            <h3 align="center" style="color: #333;">各部门平均工资对比</h3>
+            <div style="width: 100%; height: 400px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                <canvas id="avgSalaryChart"></canvas>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 40px;">
+            <h3 align="center" style="color: #333;">各部门工资范围对比</h3>
+            <div style="width: 100%; height: 400px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                <canvas id="salaryRangeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+<script>
+    var labels = {{ labels|safe }};
+    var avgSalaries = {{ avg_salaries|safe }};
+    var maxSalaries = {{ max_salaries|safe }};
+    var minSalaries = {{ min_salaries|safe }};
+
+    var barColors = [
+        'rgba(255, 99, 132, 0.7)',
+        'rgba(54, 162, 235, 0.7)',
+        'rgba(255, 206, 86, 0.7)',
+        'rgba(75, 192, 192, 0.7)',
+        'rgba(153, 102, 255, 0.7)',
+    ];
+
+    var avgCtx = document.getElementById('avgSalaryChart').getContext('2d');
+    new Chart(avgCtx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: '平均工资 (元)',
+                data: avgSalaries,
+                backgroundColor: barColors,
+                borderColor: [
+                    'rgb(255, 99, 132)',
+                    'rgb(54, 162, 235)',
+                    'rgb(255, 206, 86)',
+                    'rgb(75, 192, 192)',
+                    'rgb(153, 102, 255)',
+                ],
+                borderWidth: 2,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return '平均工资: ' + context.parsed.y + ' 元';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: '金额 (元)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: '部门'
+                    }
+                }
+            }
+        }
+    });
+
+    var rangeCtx = document.getElementById('salaryRangeChart').getContext('2d');
+    new Chart(rangeCtx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: '最高工资',
+                    data: maxSalaries,
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)',
+                    borderColor: 'rgb(255, 99, 132)',
+                    borderWidth: 1,
+                },
+                {
+                    label: '平均工资',
+                    data: avgSalaries,
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    borderColor: 'rgb(54, 162, 235)',
+                    borderWidth: 1,
+                },
+                {
+                    label: '最低工资',
+                    data: minSalaries,
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                    borderColor: 'rgb(75, 192, 192)',
+                    borderWidth: 1,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.dataset.label + ': ' + context.parsed.y + ' 元';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: '金额 (元)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: '部门'
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+<div align="center" style="font-size:50px;position: absolute;top:25px;left: 35px "><a href="/main/"><i class="fi-home"></i></a></div>
+	</body>
+<style>
+
+    body{
+        background: #b4bad2;
+        color: #333;
+        font-weight: 400;
+        font-family: 'Raleway', Arial, sans-serif;
+        text-align: center;
+    }
+</style>
+</html>
