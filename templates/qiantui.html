@@ -33,9 +33,12 @@ setInterval("document.getElementById('time').innerHTML=new Date().toLocaleString
 </script>
 </div>
 <div id="container">
-<form method="post">
+{% if info %}
+<div style="font-size: 24px; color: #fff; margin-bottom: 20px;">{{ info }}</div>
+{% endif %}
+<form method="get" action="/qiantui/">
 
-    <button type="button"><a href="/qiantui">签退</a></button></p>
+    <button type="submit" style="font-size:28px; color: #fff; background: #f44336; border: none; border-radius: 5px; padding: 15px 80px; cursor: pointer;">签退</button>
 
 
 </form>

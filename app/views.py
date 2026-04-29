@@ -19,6 +19,8 @@ from app.excel_manager import (
 userid = None
 
 def get_user_by_id(uid):
+    if uid is None:
+        return None
     users = read_excel('users.xlsx')
     for u in users:
         if u.get('userid') == int(uid):
@@ -26,6 +28,8 @@ def get_user_by_id(uid):
     return None
 
 def get_people_by_id(pid):
+    if pid is None:
+        return None
     people = read_excel('people.xlsx')
     for p in people:
         if p.get('peopleid') == int(pid):
@@ -33,6 +37,8 @@ def get_people_by_id(pid):
     return None
 
 def get_salary_type_by_id(sid):
+    if sid is None:
+        return None
     types = read_excel('salary_types.xlsx')
     for t in types:
         if t.get('salary_typeid') == int(sid):
@@ -40,6 +46,8 @@ def get_salary_type_by_id(sid):
     return None
 
 def get_department_by_id(did):
+    if did is None:
+        return None
     depts = read_excel('departments.xlsx')
     for d in depts:
         if d.get('dept_id') == int(did):
@@ -47,6 +55,8 @@ def get_department_by_id(did):
     return None
 
 def get_salary_by_peopleid(pid):
+    if pid is None:
+        return None
     salaries = read_excel('salary.xlsx')
     for s in salaries:
         if s.get('salaryid_id') == int(pid):
@@ -160,6 +170,7 @@ def login_error(request):
 
 def logout(request):
     global userid
+    userid = None
     auth.logout(request)
     return HttpResponseRedirect("/login/")
 
@@ -243,6 +254,10 @@ def qiantui(request):
         str1 = "打卡完成！工作了" + str(hours) + "小时,加油哦！挣了" + str(p.get('allsalary', 0)) + "元"
         u = get_user_by_id(userid)
         return render_to_response('main.html', {'info': str1, 'users': u, 'people': p})
+    else:
+        u = get_user_by_id(userid)
+        p = get_people_by_id(userid)
+        return render_to_response('main.html', {'info': '请先签到！', 'users': u, 'people': p})
 
 def daka(request):
     global userid
@@ -257,7 +272,7 @@ def daka(request):
     
     if card:
         if card.get('hours', 0) == 0:
-            return render_to_response('qiantui.html')
+            return render_to_response('qiantui.html', {'info': '请签退'})
         else:
             u = get_user_by_id(userid)
             p = get_people_by_id(userid)
