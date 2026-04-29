@@ -1,396 +1,836 @@
 # -*- coding: utf-8 -*-
 
 import datetime
-
-from django.contrib import auth
-from django.http import HttpResponse, HttpResponseRedirect
-
-from app.models import Users,Salary_type,Salary,People,Yewu,Card
 import time
 import csv
 import sys
-import codecs
-global userid
-reload(sys)
-sys.setdefaultencoding('utf8')
+import os
+import json
+from datetime import date
+
+from django.contrib import auth
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render_to_response
-##
+
+from app.excel_manager import (
+    read_excel, write_excel, get_next_id, filter_by_field, get_by_id
+)
+
+userid = None
+
+def get_user_by_id(uid):
+    users = read_excel('users.xlsx')
+    for u in users:
+        if u.get('userid') == int(uid):
+            return u
+    return None
+
+def get_people_by_id(pid):
+    people = read_excel('people.xlsx')
+    for p in people:
+        if p.get('peopleid') == int(pid):
+            return p
+    return None
+
+def get_salary_type_by_id(sid):
+    types = read_excel('salary_types.xlsx')
+    for t in types:
+        if t.get('salary_typeid') == int(sid):
+            return t
+    return None
+
+def get_department_by_id(did):
+    depts = read_excel('departments.xlsx')
+    for d in depts:
+        if d.get('dept_id') == int(did):
+            return d
+    return None
+
+def get_salary_by_peopleid(pid):
+    salaries = read_excel('salary.xlsx')
+    for s in salaries:
+        if s.get('salaryid_id') == int(pid):
+            return s
+    return None
+
+def update_salary(pid, updates):
+    salaries = read_excel('salary.xlsx')
+    for s in salaries:
+        if s.get('salaryid_id') == int(pid):
+            s.update(updates)
+            break
+    write_excel('salary.xlsx', salaries, append=False)
+
+def update_people(pid, updates):
+    people = read_excel('people.xlsx')
+    for p in people:
+        if p.get('peopleid') == int(pid):
+            p.update(updates)
+            break
+    write_excel('people.xlsx', people, append=False)
+
+def update_yewu(yid, updates):
+    yewus = read_excel('yewu.xlsx')
+    for y in yewus:
+        if y.get('yewuid') == int(yid):
+            y.update(updates)
+            break
+    write_excel('yewu.xlsx', yewus, append=False)
+
 def main(request):
     global userid
-    return render_to_response('main.html',{'users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid)})
+    u = get_user_by_id(userid)
+    p = get_people_by_id(userid)
+    return render_to_response('main.html', {'users': u, 'people': p})
 
-##登陆
 def login(request):
-    # 首先判断页面的请求方式
-    #如果是POST就表明有表单内容要提交
     global userid
-    if request.method=='POST':
-        #输入的获取用户名
-        userid=request.POST['userid'].strip()
-        #如果用户名能在数据库里找到
-        if not Users.objects.filter(userid=userid) :
-            return render_to_response('login_error.html',{'error_info': '用户不存在'})
-        if People.objects.filter(peopleid=userid):
-            #有用户再验证密码
-            passwd=request.POST['password'].strip()
-            db_passwd=Users.objects.filter(userid=userid).values()[0]['password']
-            name=People.objects.filter(peopleid=userid).values()[0]['name'].encode('utf-8')
-            #如果用户输入的密码和存储的密码相等
-            if passwd==db_passwd:
-                #页面跳转
-                return render_to_response("main.html",{'info':name,'users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid) })
+    if request.method == 'POST':
+        userid = request.POST['userid'].strip()
+        try:
+            userid_int = int(userid)
+        except:
+            return render_to_response('login_error.html', {'error_info': '用户不存在'})
+        
+        u = get_user_by_id(userid_int)
+        if not u:
+            return render_to_response('login_error.html', {'error_info': '用户不存在'})
+        
+        p = get_people_by_id(userid_int)
+        if p:
+            passwd = request.POST['password'].strip()
+            db_passwd = u.get('password', '')
+            name = p.get('name', '')
+            
+            if passwd == db_passwd:
+                return render_to_response("main.html", {'info': name, 'users': u, 'people': p})
             else:
-                #如果密码验证失败，在页面底部显示错误提示
-                return render_to_response('login_error.html',{'error_info': '密码错误'})
-
-        #如果没有找到这个用户，就在页面上提示没有这个用户
+                return render_to_response('login_error.html', {'error_info': '密码错误'})
         else:
-            #这个return的返回值会直接返回ajax可以的success:function()
-            return render_to_response('login_error.html',{'error_info': '用户不存在'})
+            return render_to_response('login_error.html', {'error_info': '用户不存在'})
     return render_to_response('login.html')
+
 def register(request):
     global userid
     if "userid" in request.GET:
-        userid=request.GET["userid"]
+        userid = request.GET["userid"]
         password1 = request.GET["password"]
         passwordco = request.GET["password1"]
-        p=People.objects.filter(peopleid = userid)
+        
+        try:
+            userid_int = int(userid)
+        except:
+            return render_to_response("login_error.html", {'error_info': '注册失败'})
+        
+        p = get_people_by_id(userid_int)
         if p:
-            if(password1==passwordco):
-                user = Users(
-                    userid = request.GET["userid"],
-                    password = request.GET["password"]
-                )
-                user.save()
+            if password1 == passwordco:
+                users = read_excel('users.xlsx')
+                users.append({
+                    'userid': userid_int,
+                    'password': password1
+                })
+                write_excel('users.xlsx', users, append=False)
                 return HttpResponseRedirect("/login/")
-        else:return render_to_response("login_error.html",{'error_info': '注册失败'})
+        return render_to_response("login_error.html", {'error_info': '注册失败'})
     return render_to_response("register.html")
+
 def chang_ps(request):
     global userid
     if request.GET:
-        userid1=userid
+        userid1 = userid
         password1 = request.GET["password"]
         passwordco = request.GET["password1"]
-        p=Users.objects.get(userid = userid1)
-        if(password1==passwordco and password1 != ''):
-            p.password=password1
-            p.save()
-            return HttpResponseRedirect("/login/")
-        else:return render_to_response("chang_ps.html",{'info':'修改失败!'})
-    else:return render_to_response("chang_ps.html")
+        
+        users = read_excel('users.xlsx')
+        for u in users:
+            if u.get('userid') == int(userid1):
+                if password1 == passwordco and password1 != '':
+                    u['password'] = password1
+                    write_excel('users.xlsx', users, append=False)
+                    return HttpResponseRedirect("/login/")
+                break
+        return render_to_response("chang_ps.html", {'info': '修改失败!'})
+    else:
+        return render_to_response("chang_ps.html")
+
 def login_error(request):
     global userid
     return render_to_response("login_error.html")
+
 def logout(request):
     global userid
     auth.logout(request)
     return HttpResponseRedirect("/login/")
-#工资及签到
+
 def qiandao(request):
     global userid
-    # 首先判断页面的请求方式
-    #如果是POST就表明有表单内容要提交
-
-    #输入的获取用户名
-    start=int(time.strftime("%H"))
-    date=time.strftime("%Y-%m-%d")
-    #如果用户名能在数据库里找到
-    if Card.objects.filter(date=date) and Card.objects.filter(cardid_id=userid):
-        return render_to_response('main.html',{'info': '已经签到过了','users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid)})
+    start = int(time.strftime("%H"))
+    date_str = time.strftime("%Y-%m-%d")
+    
+    cards = read_excel('cards.xlsx')
+    exists = False
+    for c in cards:
+        if c.get('cardid_id') == int(userid) and str(c.get('date')) == date_str:
+            exists = True
+            break
+    
+    if exists:
+        u = get_user_by_id(userid)
+        p = get_people_by_id(userid)
+        return render_to_response('main.html', {'info': '已经签到过了', 'users': u, 'people': p})
     else:
-        new_card=Card(
-            cardid_id = userid,
-            start = start,
-            over = 0,
-            date = date
-        )
-        p=People.objects.get(peopleid=userid)
-        str1='签退中'
-        if p.ptype_id == 1 and start > 9:
-            p.allsalary-=50
-            str1="迟到了，扣了50元"
-        new_card.save()
-        return render_to_response('qiantui.html',{'info':str1})
-        #这个return的返回值会直接返回ajax可以的success:function()
+        new_card = {
+            'id': get_next_id('cards.xlsx', 'id'),
+            'cardid_id': int(userid),
+            'start': start,
+            'over': 0,
+            'date': date_str,
+            'hours': 0
+        }
+        write_excel('cards.xlsx', [new_card], append=True)
+        
+        p = get_people_by_id(userid)
+        str1 = '签退中'
+        if p and p.get('ptype_id') == 1 and start > 9:
+            allsalary = p.get('allsalary', 0) - 50
+            update_people(userid, {'allsalary': allsalary})
+            str1 = "迟到了，扣了50元"
+        
+        return render_to_response('qiantui.html', {'info': str1})
 
 def qiantui(request):
     global userid
-    # 首先判断页面的请求方式
-    #如果是POST就表明有表单内容要提交
-    over=int(time.strftime("%H"))
-    date=time.strftime("%Y-%m-%d")
-    if Card.objects.filter(date=date) and Card.objects.filter(cardid_id=userid):
-        card=Card.objects.get(cardid_id=userid,date=date)
-        card.over=over
-        card.hours=card.over-card.start
-        hours=card.hours
-        card.save()
-        p=People.objects.get(peopleid=userid)
-        q=Salary_type.objects.get(salary_typeid=p.ptype_id)
-        m=Salary.objects.get(salaryid_id=userid)
-        if p.ptype_id==1 :
+    over = int(time.strftime("%H"))
+    date_str = time.strftime("%Y-%m-%d")
+    
+    cards = read_excel('cards.xlsx')
+    card = None
+    for c in cards:
+        if c.get('cardid_id') == int(userid) and str(c.get('date')) == date_str:
+            card = c
+            break
+    
+    if card:
+        card['over'] = over
+        card['hours'] = card['over'] - card['start']
+        hours = card['hours']
+        write_excel('cards.xlsx', cards, append=False)
+        
+        p = get_people_by_id(userid)
+        q = get_salary_type_by_id(p.get('ptype_id', 0))
+        s = get_salary_by_peopleid(userid)
+        
+        if p.get('ptype_id') == 1:
             if hours > 8:
-                p.allsalary+=(hours-8)*50
+                new_allsalary = p.get('allsalary', 0) + (hours - 8) * 50
+                update_people(userid, {'allsalary': new_allsalary})
             if over < 18:
-                p.allsalary-=50
-                m.forfeit+=50
-        if p.ptype_id==2 :
-            p.allsalary+=hours*q.hour_pay
-        m.hour+=hours
-        m.sub=p.allsalary
-        m.save()
-        p.save()
-        str1="打卡完成！工作了"+str(hours)+"小时,加油哦！争了"+str(p.allsalary)+"元"
-        return render_to_response('main.html',{'info':str1,'users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid)})
-            #这个return的返回值会直接返回ajax可以的success:function()
+                new_allsalary = p.get('allsalary', 0) - 50
+                update_people(userid, {'allsalary': new_allsalary})
+                update_salary(userid, {'forfeit': s.get('forfeit', 0) + 50})
+        
+        if p.get('ptype_id') == 2:
+            new_allsalary = p.get('allsalary', 0) + hours * q.get('hour_pay', 0)
+            update_people(userid, {'allsalary': new_allsalary})
+        
+        p = get_people_by_id(userid)
+        update_salary(userid, {
+            'hour': s.get('hour', 0) + hours,
+            'sub': p.get('allsalary', 0)
+        })
+        
+        str1 = "打卡完成！工作了" + str(hours) + "小时,加油哦！挣了" + str(p.get('allsalary', 0)) + "元"
+        u = get_user_by_id(userid)
+        return render_to_response('main.html', {'info': str1, 'users': u, 'people': p})
 
 def daka(request):
     global userid
-
-    #card=card.filter(date=datetime.datetime.now()).values()[0]
-    if Card.objects.filter(cardid_id=userid,date=datetime.datetime.now()) :
-        card=Card.objects.get(cardid_id=userid,date=datetime.datetime.now())
-        if card.hours == 0:
+    today_str = datetime.datetime.now().strftime('%Y-%m-%d')
+    cards = read_excel('cards.xlsx')
+    
+    card = None
+    for c in cards:
+        if c.get('cardid_id') == int(userid) and str(c.get('date')) == today_str:
+            card = c
+            break
+    
+    if card:
+        if card.get('hours', 0) == 0:
             return render_to_response('qiantui.html')
         else:
-            return render_to_response('main.html',{'info':"今天您已经打卡过了！",'users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid)})
-
-    return render_to_response('qiandao.html',{'info':"打卡中！"})
+            u = get_user_by_id(userid)
+            p = get_people_by_id(userid)
+            return render_to_response('main.html', {'info': "今天您已经打卡过了！", 'users': u, 'people': p})
+    
+    return render_to_response('qiandao.html', {'info': "打卡中！"})
 
 def permiss_yewu(request):
     global userid
-    yewu_list = Yewu.objects.all()
+    yewu_list = read_excel('yewu.xlsx')
+    
     if request.GET:
-        id=request.GET["id"]
-        ispermiss=request.GET["is"]
-        if Yewu.objects.get(yewuid=id):
-            yewu=Yewu.objects.get(yewuid=id)
-            yewu.isover=1
+        yid = request.GET["id"]
+        ispermiss = request.GET.get("is", False)
+        
+        yewu = None
+        for y in yewu_list:
+            if y.get('yewuid') == int(yid):
+                yewu = y
+                break
+        
+        if yewu:
+            yewu['isover'] = True
             if ispermiss:
-                yewu.ispermiss=1
-                people=People.objects.get(peopleid=yewu.yewupeopleid_id)
-                if people.ptype_id == 3:
-                    salarytype=Salary_type.objects.get(salary_typeid=people.ptype_id)
-                    people.allsalary+=salarytype.plus_pay
-                    m=Salary.objects.get(salaryid_id=people.peopleid)
-                    m.plus+=salarytype.plus_pay
-                    m.sub=people.allsalary
-                    m.save()
-                people.save()
-            yewu.save()
-    return render_to_response("permiss_yewu.html",{"yewu_list":yewu_list})
+                yewu['ispermiss'] = True
+                people = get_people_by_id(yewu.get('yewupeopleid_id'))
+                if people and people.get('ptype_id') == 3:
+                    salarytype = get_salary_type_by_id(people.get('ptype_id'))
+                    new_allsalary = people.get('allsalary', 0) + salarytype.get('plus_pay', 0)
+                    update_people(people.get('peopleid'), {'allsalary': new_allsalary})
+                    
+                    s = get_salary_by_peopleid(people.get('peopleid'))
+                    update_salary(people.get('peopleid'), {
+                        'plus': s.get('plus', 0) + salarytype.get('plus_pay', 0),
+                        'sub': new_allsalary
+                    })
+            
+            write_excel('yewu.xlsx', yewu_list, append=False)
+    
+    return render_to_response("permiss_yewu.html", {"yewu_list": yewu_list})
 
 def pay(request):
     global userid
-    salary_list = Salary.objects.all()
-    people_list =People.objects.all()
-    for salary in salary_list:
-
-        p=People.objects.get(peopleid=salary.salaryid_id)
-        salary.sub = p.allsalary
-        salary.save()
+    salary_list = read_excel('salary.xlsx')
+    people_list = read_excel('people.xlsx')
+    
+    for s in salary_list:
+        for p in people_list:
+            if p.get('peopleid') == s.get('salaryid_id'):
+                s['sub'] = p.get('allsalary', 0)
+                break
+    write_excel('salary.xlsx', salary_list, append=False)
+    
     if 'search_salary' in request.POST:
-        salary=Salary.objects.get(salaryid_id=request.POST['search_salary'])
-        people=People.objects.get(peopleid=salary.salaryid_id)
-        return render_to_response('show_salary.html',{"salary":salary,"people":people})
-    return render_to_response("pay.html", {"salary_list":salary_list,"people_list":people_list})
+        search_id = request.POST['search_salary']
+        try:
+            search_id_int = int(search_id)
+            s = get_salary_by_peopleid(search_id_int)
+            p = get_people_by_id(search_id_int)
+            if s and p:
+                return render_to_response('show_salary.html', {"salary": s, "people": p})
+        except:
+            pass
+    
+    return render_to_response("pay.html", {"salary_list": salary_list, "people_list": people_list})
 
 def print_pay(request):
+    salary_list = read_excel('salary.xlsx')
+    people_list = read_excel('people.xlsx')
+    
     if request.GET:
+        pid = request.GET["id"]
+        try:
+            pid_int = int(pid)
+            s = get_salary_by_peopleid(pid_int)
+            p = get_people_by_id(pid_int)
+            
+            if s and p:
+                import codecs
+                f = codecs.open('1.csv', 'a', "UTF-8")
+                swriter = csv.writer(f, dialect='excel')
+                swriter.writerow([s.get('salaryid_id'), p.get('name'), s.get('hour'), s.get('plus'), s.get('forfeit'), s.get('sub')])
+                f.close()
+                
+                update_people(pid_int, {'allsalary': 0})
+                update_salary(pid_int, {'sub': 0})
+        except:
+            pass
+    
+    return render_to_response("pay.html", {"salary_list": salary_list, "people_list": people_list})
 
-        salary_list = Salary.objects.all()
-        people_list =People.objects.all()
-        id=request.GET["id"]
-        s=Salary.objects.get(salaryid_id=id)
-        p=People.objects.get(peopleid=id)
-        f=codecs.open('1.csv', 'a', "UTF-8")
-        swriter = csv.writer(f,dialect='excel')
-        swriter.writerow([s.salaryid_id,p.name, s.hour, s.plus, s.forfeit,s.sub])
-        p.allsalary=0
-        s.sub=0
-        s.save()
-        p.save()
-    return render_to_response("pay.html", {"salary_list":salary_list,"people_list":people_list})
-#增
 def inset_people(request):
     global userid
     if request.POST:
         post = request.POST
-        id=post["id"]
-        new_salary=Salary(
-            salaryid_id=id,
-            hour=0,
-            plus=0,
-            forfeit=0,
-            sub=0
-        )
-        new_people = People(
-            peopleid = id,
-            name = post["name"],
-            nation = post["nation"],
-            phone = post["phone"],
-            email = post["email"],
-            date = post["date"],
-            address = post["address"],
-            birthday = post["birthday"],
-            ptype_id = Salary_type.objects.get(typename=post["post_name"]).salary_typeid,
-            allsalary = Salary_type.objects.get(typename=post["post_name"]).base_pay
-            )
-        if post["sex"] == "M":
-            new_people.sex = True
-        else:
-            new_people.sex = False
-        new_people.save()
-        new_salary.save()
+        pid = post["id"]
+        
+        try:
+            pid_int = int(pid)
+        except:
+            return render_to_response("insert_people.html")
+        
+        salary_types = read_excel('salary_types.xlsx')
+        ptype_id = 0
+        base_pay = 0
+        for st in salary_types:
+            if st.get('typename') == post["post_name"]:
+                ptype_id = st.get('salary_typeid')
+                base_pay = st.get('base_pay', 0)
+                break
+        
+        new_salary = {
+            'salaryid_id': pid_int,
+            'hour': 0,
+            'plus': 0,
+            'forfeit': 0,
+            'sub': 0
+        }
+        write_excel('salary.xlsx', [new_salary], append=True)
+        
+        new_people = {
+            'peopleid': pid_int,
+            'name': post["name"],
+            'nation': post["nation"],
+            'phone': post["phone"],
+            'email': post["email"],
+            'date': post["date"],
+            'address': post["address"],
+            'birthday': post["birthday"],
+            'ptype_id': ptype_id,
+            'allsalary': base_pay,
+            'dept_id': 1,
+            'sex': True if post["sex"] == "M" else False
+        }
+        write_excel('people.xlsx', [new_people], append=True)
+    
     return render_to_response("insert_people.html")
+
 def insert_yewu(request):
     global userid
     if request.POST:
-        user = Users.objects.get(userid = userid)
         post = request.POST
-        new_yewu = Yewu(
-            yewupeopleid_id = userid,
-            yewuid = post["id"],
-            title = post["title"],
-            money = post["money"],
-            person = post["person"],
-            date = post["date"],
-            beizhu = post["beizhu"],
-            )
-        new_yewu.save()
+        new_yewu = {
+            'yewupeopleid_id': int(userid),
+            'yewuid': int(post["id"]),
+            'title': post["title"],
+            'money': float(post["money"]),
+            'person': post["person"],
+            'date': post["date"],
+            'beizhu': post["beizhu"],
+            'ispermiss': False,
+            'isover': False
+        }
+        write_excel('yewu.xlsx', [new_yewu], append=True)
     return render_to_response("insert_yewu.html")
-#删 没实际添加此功能
+
 def delete(request):
     global userid
     getid = request.GET["id"]
-    People.objects.get(id=getid).delete()
-    People.objects.all()
+    people = read_excel('people.xlsx')
+    people = [p for p in people if p.get('peopleid') != int(getid)]
+    write_excel('people.xlsx', people, append=False)
     return render_to_response("delete.html")
 
-#改
-def update(request):
-    global userid
-    if 'search_name' in request.GET and People.objects.get(name=request.GET['search_name']):
-        people= People.objects.get(name=request.GET['search_name'])
-        postss = Salary.objects.get(id=people.ptype)
-        if request.POST:
-            post = request.POST
-            if post["nation"]!="":
-                people.nation = post["nation"]
-            if post["phone"]!="":
-                people.phone = post["phone"],
-            if post["email"]!="":
-                people.email = post["email"],
-            if post["date"]!="":
-                people.date = post["date"],
-            if post["address"]!="":
-                people.address = post["address"],
-            if post["post_name"]!="":
-                people.ptype = Salary_type.objects.get(typename=post["post_name"]).id,
-            if post["birthday"]!="":
-                people.birthday = post["birthday"]
-            people.save()
-            return render_to_response('main.html',{'users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid)})
-        return render_to_response('update.html', {'people':people,'post':postss})
 def update_search(request):
     global userid
     return render_to_response('update_search.html')
+
 def update_people(request):
     global userid
-    if  request.GET :
-        id=request.GET["id"]
-        people= People.objects.get(peopleid=id)
-        postss = Salary_type.objects.get(salary_typeid=people.ptype_id)
+    if request.GET:
+        pid = request.GET["id"]
+        try:
+            pid_int = int(pid)
+        except:
+            return render_to_response('main.html')
+        
+        people = get_people_by_id(pid_int)
+        postss = get_salary_type_by_id(people.get('ptype_id', 0))
+        
         if request.POST:
             post = request.POST
-            if post["nation"]!="":
-                people.nation = post["nation"]
-            if post["phone"]!="":
-                people.phone = post["phone"]
-            if post["email"]!="":
-                people.email = post["email"]
-            if post["date"]!="":
-                people.date = post["date"]
-            if post["address"]!="":
-                people.address = post["address"]
-            if post["post_name"]!="":
-                people.ptype_id = Salary_type.objects.get(typename=post["post_name"]).salary_typeid
-            if post["birthday"]!="":
-                people.birthday = post["birthday"]
-            people.save()
-            return render_to_response('main.html',{'users':Users.objects.get(userid=userid),'people':People.objects.get(peopleid=userid)})
-        return render_to_response('update_people.html', {'people':people,'post':postss})
-#查
+            updates = {}
+            
+            if post.get("nation", "") != "":
+                updates['nation'] = post["nation"]
+            if post.get("phone", "") != "":
+                updates['phone'] = post["phone"]
+            if post.get("email", "") != "":
+                updates['email'] = post["email"]
+            if post.get("date", "") != "":
+                updates['date'] = post["date"]
+            if post.get("address", "") != "":
+                updates['address'] = post["address"]
+            if post.get("post_name", "") != "":
+                salary_types = read_excel('salary_types.xlsx')
+                for st in salary_types:
+                    if st.get('typename') == post["post_name"]:
+                        updates['ptype_id'] = st.get('salary_typeid')
+                        break
+            if post.get("birthday", "") != "":
+                updates['birthday'] = post["birthday"]
+            
+            update_people(pid_int, updates)
+            
+            u = get_user_by_id(userid)
+            p = get_people_by_id(userid)
+            return render_to_response('main.html', {'users': u, 'people': p})
+        
+        return render_to_response('update_people.html', {'people': people, 'post': postss})
+    
+    return render_to_response('main.html')
+
 def browse_ever_yewu(request):
     global userid
-    yewu_list = Yewu.objects.all()
+    yewu_list = read_excel('yewu.xlsx')
+    
     if 'search_yewu' in request.POST:
-        yewu=Yewu.objects.get(yewuid=request.POST['search_yewu'])
-        return render_to_response('show_yewu.html',{"yewu":yewu})
-    return render_to_response("show_ever_yewu.html",{"yewu_list":yewu_list})
+        search_id = request.POST['search_yewu']
+        try:
+            search_id_int = int(search_id)
+            for y in yewu_list:
+                if y.get('yewuid') == search_id_int:
+                    return render_to_response('show_yewu.html', {"yewu": y})
+        except:
+            pass
+    
+    return render_to_response("show_ever_yewu.html", {"yewu_list": yewu_list})
+
 def browse_ever_salary(request):
     global userid
-    salary_list = Salary.objects.all()
-    people_list =People.objects.all()
-    for salary in salary_list:
-        p=People.objects.get(peopleid=salary.salaryid_id)
-        salary.sub = p.allsalary
-        salary.save()
+    salary_list = read_excel('salary.xlsx')
+    people_list = read_excel('people.xlsx')
+    
+    for s in salary_list:
+        for p in people_list:
+            if p.get('peopleid') == s.get('salaryid_id'):
+                s['sub'] = p.get('allsalary', 0)
+                break
+    write_excel('salary.xlsx', salary_list, append=False)
+    
     if 'search_salary' in request.POST:
-        salary=Salary.objects.get(salaryid_id=request.POST['search_salary'])
-        people=People.objects.get(peopleid=salary.salaryid_id)
-        return render_to_response('show_salary.html',{"salary":salary,"people":people})
-    return render_to_response("show_ever_salary.html", {"salary_list":salary_list,"people_list":people_list})
+        search_id = request.POST['search_salary']
+        try:
+            search_id_int = int(search_id)
+            s = get_salary_by_peopleid(search_id_int)
+            p = get_people_by_id(search_id_int)
+            if s and p:
+                return render_to_response('show_salary.html', {"salary": s, "people": p})
+        except:
+            pass
+    
+    return render_to_response("show_ever_salary.html", {"salary_list": salary_list, "people_list": people_list})
+
 def browse_ever_people(request):
     global userid
-    people_list = People.objects.all()
+    people_list = read_excel('people.xlsx')
+    
     if 'search_people' in request.POST:
-        people=People.objects.get(peopleid=request.POST['search_people'])
-        return render_to_response('show_people.html',{"people":people})
-    return render_to_response("show_ever_people.html", {"people_list":people_list})
+        search_id = request.POST['search_people']
+        try:
+            search_id_int = int(search_id)
+            p = get_people_by_id(search_id_int)
+            if p:
+                return render_to_response('show_people.html', {"people": p})
+        except:
+            pass
+    
+    return render_to_response("show_ever_people.html", {"people_list": people_list})
+
 def browse_salary(request):
     global userid
-    people = People.objects.get(peopleid=userid)
-    salary=Salary.objects.get(salaryid_id=userid)
-    return render_to_response("show_salary.html", {"people":people,"salary":salary})
+    p = get_people_by_id(userid)
+    s = get_salary_by_peopleid(userid)
+    return render_to_response("show_salary.html", {"people": p, "salary": s})
+
 def browse_people(request):
     global userid
-    people = People.objects.get(peopleid=userid)
-    return render_to_response("show_people.html", {"people":people})
+    p = get_people_by_id(userid)
+    return render_to_response("show_people.html", {"people": p})
+
 def search_people(request):
     if 'search_people' in request.POST:
-        people=People.objects.get(peopleid=request.POST['search_people'])
-        return render_to_response('show_people.html',{"people":people})
-#search_yewu 该函数没用到
-def search_yewu(request):
-    global userid
-    if 'search_id' in request.GET and People.objects.get(name=request.GET['search_id']):
-        people= People.objects.get(name=request.GET['search_id'])
-        postss = Salary.objects.get(id=people.postkey_id)
-        salary = Full_salary.objects.filter(peopleid_id=people.postkey_id)
-        if request.POST:
-            post = request.POST
-            new_salary = Full_salary(
-                peopleid_id = people.id,
-                datemonth = post["date1"],
-                tsavings = post["tsaving"],
-                zsavings = post["zsaving"]
-                )
-            new_salary.base = Salary.objects.get(id=people.postkey_id).base
-            new_salary.all_salary = new_salary.base+ (float)(post["tsaving"])+(float)(post["zsaving"])
-            new_salary.save()
-            return render_to_response('main.html')
-        return render_to_response('show_salary.html', {'people':people,'salary':salary,'salaryen':postss})
-    else:
-        return HttpResponse('please submit a seach term')
-##
+        search_id = request.POST['search_people']
+        try:
+            search_id_int = int(search_id)
+            p = get_people_by_id(search_id_int)
+            if p:
+                return render_to_response('show_people.html', {"people": p})
+        except:
+            pass
+    return render_to_response('show_ever_people.html', {"people_list": []})
+
 def details_yewu(request):
     global userid
-    if 'search_name' in request.GET and Yewu.objects.get(title=request.GET['search_name']):
-        yewu= Yewu.objects.get(title=request.GET['search_name'])
+    if 'search_name' in request.GET:
+        search_title = request.GET['search_name']
+        yewu_list = read_excel('yewu.xlsx')
+        for y in yewu_list:
+            if y.get('title') == search_title:
+                if y.get('yewupeopleid_id') == int(userid):
+                    return render_to_response('YEWUfull.html', {'yewu': y})
+                break
+    
+    yewu_list = read_excel('yewu.xlsx')
+    return render_to_response('show_yewu.html', {"yewu_list": yewu_list})
 
-        user = Users.objects.get(id = userid)
-        yewu_list = Yewu.objects.filter(id = user.id)
-        if yewu.id == user.id:
-            return render_to_response('YEWUfull.html', {'yewu':yewu})
-    return render_to_response('show_yewu.html', {"yewu_list":yewu_list})
+def salary_trend(request):
+    global userid
+    from collections import defaultdict
+    
+    records = read_excel('salary_records.xlsx')
+    user_records = [r for r in records if r.get('peopleid') == int(userid)]
+    
+    monthly_data = defaultdict(lambda: {'total': 0, 'count': 0})
+    quarterly_data = defaultdict(lambda: {'total': 0, 'count': 0})
+    yearly_data = defaultdict(lambda: {'total': 0, 'count': 0})
+    
+    for r in user_records:
+        year = int(r.get('year', 0))
+        month = int(r.get('month', 0))
+        total = float(r.get('total_salary', 0))
+        
+        month_key = f"{year}-{month:02d}"
+        monthly_data[month_key]['total'] += total
+        monthly_data[month_key]['count'] += 1
+        
+        quarter = (month - 1) // 3 + 1
+        quarter_key = f"{year}Q{quarter}"
+        quarterly_data[quarter_key]['total'] += total
+        quarterly_data[quarter_key]['count'] += 1
+        
+        year_key = str(year)
+        yearly_data[year_key]['total'] += total
+        yearly_data[year_key]['count'] += 1
+    
+    monthly_avg = {k: v['total'] / v['count'] for k, v in monthly_data.items()}
+    quarterly_avg = {k: v['total'] / v['count'] for k, v in quarterly_data.items()}
+    yearly_avg = {k: v['total'] / v['count'] for k, v in yearly_data.items()}
+    
+    monthly_labels = sorted(monthly_avg.keys())
+    monthly_values = [monthly_avg[k] for k in monthly_labels]
+    
+    quarterly_labels = sorted(quarterly_avg.keys())
+    quarterly_values = [quarterly_avg[k] for k in quarterly_labels]
+    
+    yearly_labels = sorted(yearly_avg.keys())
+    yearly_values = [yearly_avg[k] for k in yearly_labels]
+    
+    p = get_people_by_id(userid)
+    u = get_user_by_id(userid)
+    
+    return render_to_response('salary_trend.html', {
+        'people': p,
+        'users': u,
+        'monthly_labels': json.dumps(monthly_labels),
+        'monthly_values': json.dumps(monthly_values),
+        'quarterly_labels': json.dumps(quarterly_labels),
+        'quarterly_values': json.dumps(quarterly_values),
+        'yearly_labels': json.dumps(yearly_labels),
+        'yearly_values': json.dumps(yearly_values),
+    })
+
+def department_compare(request):
+    global userid
+    from collections import defaultdict
+    
+    people = read_excel('people.xlsx')
+    salaries = read_excel('salary.xlsx')
+    depts = read_excel('departments.xlsx')
+    
+    dept_names = {d.get('dept_id'): d.get('dept_name', '') for d in depts}
+    
+    dept_data = defaultdict(list)
+    for p in people:
+        dept_id = p.get('dept_id', 1)
+        s = get_salary_by_peopleid(p.get('peopleid'))
+        if s:
+            dept_data[dept_id].append(float(s.get('sub', 0)))
+    
+    dept_stats = []
+    labels = []
+    avg_salaries = []
+    max_salaries = []
+    min_salaries = []
+    
+    for dept_id, salaries_list in dept_data.items():
+        if salaries_list:
+            avg_sal = sum(salaries_list) / len(salaries_list)
+            max_sal = max(salaries_list)
+            min_sal = min(salaries_list)
+            dept_name = dept_names.get(dept_id, f"部门{dept_id}")
+            
+            dept_stats.append({
+                'dept_name': dept_name,
+                'avg_salary': round(avg_sal, 2),
+                'max_salary': round(max_sal, 2),
+                'min_salary': round(min_sal, 2),
+                'employee_count': len(salaries_list)
+            })
+            
+            labels.append(dept_name)
+            avg_salaries.append(round(avg_sal, 2))
+            max_salaries.append(round(max_sal, 2))
+            min_salaries.append(round(min_sal, 2))
+    
+    p = get_people_by_id(userid)
+    u = get_user_by_id(userid)
+    
+    return render_to_response('department_compare.html', {
+        'people': p,
+        'users': u,
+        'dept_stats': dept_stats,
+        'labels': json.dumps(labels),
+        'avg_salaries': json.dumps(avg_salaries),
+        'max_salaries': json.dumps(max_salaries),
+        'min_salaries': json.dumps(min_salaries),
+    })
+
+def performance_analysis(request):
+    global userid
+    from collections import defaultdict
+    
+    people = read_excel('people.xlsx')
+    yewu = read_excel('yewu.xlsx')
+    
+    employee_rankings = defaultdict(lambda: {'count': 0, 'total_money': 0, 'commission': 0})
+    
+    for y in yewu:
+        if y.get('ispermiss', False):
+            pid = y.get('yewupeopleid_id')
+            money = float(y.get('money', 0))
+            employee_rankings[pid]['count'] += 1
+            employee_rankings[pid]['total_money'] += money
+            employee_rankings[pid]['commission'] += money * 0.05
+    
+    ranking_list = []
+    for pid, stats in employee_rankings.items():
+        p = get_people_by_id(pid)
+        if p:
+            ranking_list.append({
+                'name': p.get('name', ''),
+                'peopleid': pid,
+                'business_count': stats['count'],
+                'total_money': round(stats['total_money'], 2),
+                'commission': round(stats['commission'], 2)
+            })
+    
+    ranking_list.sort(key=lambda x: x['total_money'], reverse=True)
+    
+    monthly_trend = defaultdict(lambda: {'count': 0, 'money': 0})
+    for y in yewu:
+        if y.get('ispermiss', False):
+            date_val = y.get('date')
+            if date_val:
+                if hasattr(date_val, 'strftime'):
+                    month_key = date_val.strftime('%Y-%m')
+                else:
+                    try:
+                        if isinstance(date_val, (str, unicode)):
+                            dt = datetime.datetime.strptime(str(date_val), '%Y-%m-%d')
+                            month_key = dt.strftime('%Y-%m')
+                        else:
+                            continue
+                    except:
+                        continue
+                
+                monthly_trend[month_key]['count'] += 1
+                monthly_trend[month_key]['money'] += float(y.get('money', 0))
+    
+    monthly_labels = sorted(monthly_trend.keys())
+    monthly_counts = [monthly_trend[k]['count'] for k in monthly_labels]
+    monthly_money = [round(monthly_trend[k]['money'], 2) for k in monthly_labels]
+    
+    quarterly_trend = defaultdict(lambda: {'count': 0, 'money': 0})
+    for month_key in monthly_labels:
+        year, month = map(int, month_key.split('-'))
+        quarter = (month - 1) // 3 + 1
+        quarter_key = f"{year}Q{quarter}"
+        quarterly_trend[quarter_key]['count'] += monthly_trend[month_key]['count']
+        quarterly_trend[quarter_key]['money'] += monthly_trend[month_key]['money']
+    
+    quarterly_labels = sorted(quarterly_trend.keys())
+    quarterly_counts = [quarterly_trend[k]['count'] for k in quarterly_labels]
+    quarterly_money = [round(quarterly_trend[k]['money'], 2) for k in quarterly_labels]
+    
+    p = get_people_by_id(userid)
+    u = get_user_by_id(userid)
+    
+    return render_to_response('performance_analysis.html', {
+        'people': p,
+        'users': u,
+        'ranking_list': ranking_list,
+        'monthly_labels': json.dumps(monthly_labels),
+        'monthly_counts': json.dumps(monthly_counts),
+        'monthly_money': json.dumps(monthly_money),
+        'quarterly_labels': json.dumps(quarterly_labels),
+        'quarterly_counts': json.dumps(quarterly_counts),
+        'quarterly_money': json.dumps(quarterly_money),
+    })
+
+def comprehensive_report(request):
+    global userid
+    from collections import defaultdict
+    
+    people = read_excel('people.xlsx')
+    salaries = read_excel('salary.xlsx')
+    records = read_excel('salary_records.xlsx')
+    yewu = read_excel('yewu.xlsx')
+    
+    total_employees = len(people)
+    total_salary = sum(float(s.get('sub', 0)) for s in salaries)
+    avg_salary = total_salary / total_employees if total_employees > 0 else 0
+    
+    monthly_cost = defaultdict(float)
+    for r in records:
+        year = r.get('year')
+        month = r.get('month')
+        if year and month:
+            key = f"{year}-{int(month):02d}"
+            monthly_cost[key] += float(r.get('total_salary', 0))
+    
+    cost_labels = sorted(monthly_cost.keys())
+    cost_values = [round(monthly_cost[k], 2) for k in cost_labels]
+    
+    approved_yewu = [y for y in yewu if y.get('ispermiss', False)]
+    total_business = sum(float(y.get('money', 0)) for y in approved_yewu)
+    
+    business_by_employee = defaultdict(float)
+    for y in approved_yewu:
+        pid = y.get('yewupeopleid_id')
+        business_by_employee[pid] += float(y.get('money', 0))
+    
+    avg_business_per_employee = total_business / total_employees if total_employees > 0 else 0
+    
+    avg_output = {
+        'avg_salary': round(avg_salary, 2),
+        'avg_business': round(avg_business_per_employee, 2),
+        'total_employees': total_employees,
+        'total_salary': round(total_salary, 2),
+        'total_business': round(total_business, 2),
+    }
+    
+    dept_ids = list(set(p.get('dept_id', 1) for p in people))
+    dept_labels = []
+    dept_employee_count = []
+    dept_avg_salary = []
+    
+    depts = read_excel('departments.xlsx')
+    dept_names = {d.get('dept_id'): d.get('dept_name', '') for d in depts}
+    
+    for dept_id in sorted(dept_ids):
+        dept_people = [p for p in people if p.get('dept_id') == dept_id]
+        dept_salaries = []
+        for p in dept_people:
+            s = get_salary_by_peopleid(p.get('peopleid'))
+            if s:
+                dept_salaries.append(float(s.get('sub', 0)))
+        
+        dept_labels.append(dept_names.get(dept_id, f"部门{dept_id}"))
+        dept_employee_count.append(len(dept_people))
+        dept_avg_salary.append(round(sum(dept_salaries) / len(dept_salaries) if dept_salaries else 0, 2))
+    
+    p = get_people_by_id(userid)
+    u = get_user_by_id(userid)
+    
+    return render_to_response('comprehensive_report.html', {
+        'people': p,
+        'users': u,
+        'avg_output': avg_output,
+        'cost_labels': json.dumps(cost_labels),
+        'cost_values': json.dumps(cost_values),
+        'dept_labels': json.dumps(dept_labels),
+        'dept_employee_count': json.dumps(dept_employee_count),
+        'dept_avg_salary': json.dumps(dept_avg_salary),
+    })
